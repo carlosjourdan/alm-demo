@@ -2,7 +2,7 @@
 name = "aula-black-litterman"
 version = "0.1.0"
 description = "Add your description here"
-readme = "README.md"
+readme = "../README.md"
 requires-python = ">=3.11"
 dependencies = [
     "dash-daq>=0.6.0",

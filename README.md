@@ -7,6 +7,7 @@ Black Litterman / ALM Portfolio Optimization demonstration
 git clone https://github.com/carlosjourdan/alm-demo.git
 
 # install dependencies
+cd dash
 uv sync
 
 # run the app
