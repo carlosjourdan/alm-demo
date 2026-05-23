@@ -9,6 +9,8 @@ from app.parse.prompts import LIABILITIES_PROMPT, VIEWS_PROMPT
 
 def _client() -> Anthropic:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise RuntimeError("ANTHROPIC_API_KEY not set")
     return Anthropic(api_key=api_key)
 
 
