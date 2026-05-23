@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { StepIndicator } from "./stops/StepIndicator";
 import { Stop1Views } from "./stops/Stop1Views";
+import { Stop2Returns } from "./stops/Stop2Returns";
 import { useAppStore } from "./store/store";
 import { createWsClient, type WsClient } from "./store/ws-client";
 
@@ -8,6 +9,7 @@ export default function App() {
   const inputs = useAppStore((s) => s.inputs);
   const setOutputs = useAppStore((s) => s.setOutputs);
   const setError = useAppStore((s) => s.setError);
+  const currentStep = useAppStore((s) => s.currentStep);
   const wsRef = useRef<WsClient | null>(null);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function App() {
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-16">
         <h1 className="text-2xl font-bold">Portfolio recommender</h1>
         <Stop1Views />
+        {currentStep >= 2 && <Stop2Returns />}
       </main>
     </div>
   );
