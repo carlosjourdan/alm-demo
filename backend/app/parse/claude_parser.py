@@ -1,0 +1,32 @@
+import json
+import os
+from typing import Any
+
+from anthropic import Anthropic
+
+from app.parse.prompts import LIABILITIES_PROMPT, VIEWS_PROMPT
+
+
+def _client() -> Anthropic:
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    return Anthropic(api_key=api_key)
+
+
+def parse_with_claude(kind: str, text: str) -> dict[str, Any]:
+    system_prompt = VIEWS_PROMPT if kind == "views" else LIABILITIES_PROMPT
+
+    response = _client().messages.create(
+        model="claude-haiku-4-5",
+        max_tokens=1024,
+        system=[
+            {
+                "type": "text",
+                "text": system_prompt,
+                "cache_control": {"type": "ephemeral"},
+            }
+        ],
+        messages=[{"role": "user", "content": text}],
+    )
+
+    raw = response.content[0].text.strip()
+    return json.loads(raw)
