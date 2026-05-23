@@ -4,6 +4,7 @@ import { Stop1Views } from "./stops/Stop1Views";
 import { Stop2Returns } from "./stops/Stop2Returns";
 import { Stop3NoLiability } from "./stops/Stop3NoLiability";
 import { Stop4Liabilities } from "./stops/Stop4Liabilities";
+import { Stop5Recommended } from "./stops/Stop5Recommended";
 import { useAppStore } from "./store/store";
 import { createWsClient, type WsClient } from "./store/ws-client";
 
@@ -32,6 +33,7 @@ export default function App() {
         {currentStep >= 2 && <Stop2Returns />}
         {currentStep >= 3 && <Stop3NoLiability />}
         {currentStep >= 4 && <Stop4Liabilities />}
+        {currentStep >= 5 && <Stop5Recommended />}
       </main>
     </div>
   );
