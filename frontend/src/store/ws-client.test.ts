@@ -27,8 +27,7 @@ class MockWebSocket {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  (globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket =
-    MockWebSocket as unknown as typeof WebSocket;
+  (globalThis as any).WebSocket = MockWebSocket;
 });
 
 afterEach(() => {
