@@ -26,7 +26,8 @@ export async function parseInput(
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(`Parse failed (${res.status}): ${JSON.stringify(body.detail)}`);
+    const detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    throw new Error(`Parse failed (${res.status}): ${detail}`);
   }
   return res.json();
 }
