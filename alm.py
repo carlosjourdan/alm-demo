@@ -501,6 +501,7 @@ def update_slider_range(efficient_frontier_min_vol_store):
     Input("extended-risk-factors-store", "data"),
     Input("bounds-table", "data"),
     Input("allow-shorting-toggle", "value"),
+    Input("efficient-frontier-min-vol-store", "data"),
 )
 def update_target_volatility_portfolios(
     risk_target,
@@ -508,8 +509,12 @@ def update_target_volatility_portfolios(
     extended_risk_factors,
     bounds_table,
     allow_shorting,
+    min_vol_store,
 ):
     extended_risk_factors = decode_extended_risk_factors(extended_risk_factors)
+
+    min_feasible_vol = max(min_vol_store["bl_vol"], min_vol_store["alm_vol"])
+    risk_target = max(risk_target, min_feasible_vol)
 
     ef_black_litterman = EfficientFrontier(
         cov_matrix=cov_matrix,

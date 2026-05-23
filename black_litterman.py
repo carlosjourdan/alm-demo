@@ -7,6 +7,7 @@ from data import cov_matrix, market_caps, risk_factors
 from globals import global_style_cell, output_table_params, percentage, seed
 
 delta = 2.5
+tau = 0.01
 mkt_returns = black_litterman.market_implied_prior_returns(
     market_caps, delta, cov_matrix
 )
@@ -194,18 +195,19 @@ def update_bl_model_returns(timestamp, views, allow_shorting):
         pi=mkt_returns,
         Q=Q,
         P=P,
-        tau=0.01,
-        risk_aversion=2.5,
+        tau=tau,
+        risk_aversion=delta,
     )
 
     bl_model = BlackLittermanModel(
-        cov_matrix=cov_matrix, pi=mkt_returns, P=P, Q=Q, omega=omega
+        cov_matrix=cov_matrix, pi=mkt_returns, P=P, Q=Q, omega=omega, tau=tau
     )
 
     bl_returns = bl_model.bl_returns()
+    bl_cov = bl_model.bl_cov()
 
     ef_black_litterman = EfficientFrontier(
-        cov_matrix=cov_matrix,
+        cov_matrix=bl_cov,
         expected_returns=bl_returns,
         weight_bounds=(-1, 1) if allow_shorting else (0, 1),
     )
