@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { StepIndicator } from "./stops/StepIndicator";
+import { Stop1Views } from "./stops/Stop1Views";
 import { useAppStore } from "./store/store";
 import { createWsClient, type WsClient } from "./store/ws-client";
 
@@ -23,7 +24,7 @@ export default function App() {
       <StepIndicator />
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-16">
         <h1 className="text-2xl font-bold">Portfolio recommender</h1>
-        <p className="text-slate-600">Stops render here as Tasks 17–21 implement them.</p>
+        <Stop1Views />
       </main>
     </div>
   );
