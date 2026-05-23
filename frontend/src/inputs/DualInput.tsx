@@ -62,6 +62,12 @@ export function DualInput({ kind, onParsed, renderForm }: Props) {
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && text.trim() && !busy) {
+                e.preventDefault();
+                interpret();
+              }
+            }}
             placeholder={
               kind === "views"
                 ? "e.g. I think AI infrastructure will keep outperforming the broad market…"
