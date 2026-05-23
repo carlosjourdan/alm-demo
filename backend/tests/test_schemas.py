@@ -37,3 +37,34 @@ def test_outputs_round_trip():
         },
     )
     assert out.metrics.shortfall_flag == "low"
+
+
+def test_confidence_boundary_values():
+    # Both boundaries should be accepted
+    View(name="v", picking={"MAG7": 1}, expected_return=0.05, confidence=0.0)
+    View(name="v", picking={"MAG7": 1}, expected_return=0.05, confidence=1.0)
+
+
+def test_idiosyncratic_vol_boundary():
+    # 0.0 valid, negative rejected
+    Liability(name="l", exposure=0.5, idiosyncratic_vol=0.0, factor_loadings={"GFI": 1})
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=0.5, idiosyncratic_vol=-0.01, factor_loadings={"GFI": 1})
+
+
+def test_liability_exposure_constraints():
+    Liability(name="l", exposure=0.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=0.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=1.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+
+
+def test_tau_delta_must_be_positive():
+    AppState(tau=0.05, delta=3.0)  # OK
+    with pytest.raises(ValidationError):
+        AppState(tau=0.0)
+    with pytest.raises(ValidationError):
+        AppState(delta=0.0)
+    with pytest.raises(ValidationError):
+        AppState(tau=-0.01)

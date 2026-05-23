@@ -12,7 +12,7 @@ class View(BaseModel):
 
 class Liability(BaseModel):
     name: str
-    exposure: float
+    exposure: float = Field(gt=0.0, le=1.0)
     idiosyncratic_vol: float = Field(ge=0.0)
     factor_loadings: dict[str, float]
 
@@ -21,8 +21,8 @@ class AppState(BaseModel):
     views: list[View] = []
     liabilities: list[Liability] = []
     allow_shorting: bool = False
-    tau: float = 0.01
-    delta: float = 2.5
+    tau: float = Field(default=0.01, gt=0.0)
+    delta: float = Field(default=2.5, gt=0.0)
 
 
 class Metrics(BaseModel):
