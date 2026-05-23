@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { StepIndicator } from "./stops/StepIndicator";
 import { Stop1Views } from "./stops/Stop1Views";
 import { Stop2Returns } from "./stops/Stop2Returns";
+import { Stop3NoLiability } from "./stops/Stop3NoLiability";
 import { useAppStore } from "./store/store";
 import { createWsClient, type WsClient } from "./store/ws-client";
 
@@ -28,6 +29,7 @@ export default function App() {
         <h1 className="text-2xl font-bold">Portfolio recommender</h1>
         <Stop1Views />
         {currentStep >= 2 && <Stop2Returns />}
+        {currentStep >= 3 && <Stop3NoLiability />}
       </main>
     </div>
   );
