@@ -25,6 +25,7 @@ export function DualInput({ kind, onParsed, renderForm }: Props) {
           ? await parseInput("views", text)
           : await parseInput("liabilities", text);
       onParsed(result.items as View[] | Liability[]);
+      setText("");
     } catch (e) {
       setParseError(e instanceof Error ? e.message : String(e));
     } finally {
