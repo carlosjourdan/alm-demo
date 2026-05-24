@@ -130,6 +130,14 @@ def _portfolio_metrics(
     )
 
 
+def _std_vol(weights: dict[str, float], cov_matrix: pd.DataFrame, n_std: int) -> float:
+    """Return sqrt(w_std^T Σ_std w_std), pulling weights by the cov_matrix's first n_std index keys."""
+    std_keys = list(cov_matrix.index[:n_std])
+    w_std = pd.Series({k: weights.get(k, 0.0) for k in std_keys})
+    std_cov = cov_matrix.iloc[:n_std, :n_std]
+    return float(np.sqrt(max(0.0, w_std.dot(std_cov).dot(w_std))))
+
+
 def _solve_with_target(
     expected_returns: pd.Series,
     cov_matrix: pd.DataFrame,
@@ -138,7 +146,9 @@ def _solve_with_target(
     n_benchmark_assets: int = 0,
     benchmark_weights: list[float] | None = None,
 ) -> tuple[dict[str, float], float]:
-    """Return (weights, effective_target). Clamps target up to min feasible vol if needed."""
+    """Return (weights, achieved_std_vol). Clamps target up to min feasible std-asset vol if needed."""
+    n_std = len(expected_returns) - n_benchmark_assets
+
     def make_ef():
         if n_benchmark_assets > 0:
             return AlmEfficientFrontier(
@@ -154,10 +164,13 @@ def _solve_with_target(
             weight_bounds=bounds,
         )
 
-    # Probe min feasible vol on a fresh instance
+    # Probe min feasible STD-asset vol on a fresh instance
     probe = make_ef()
     probe.min_volatility()
-    min_vol = float(probe.portfolio_performance(verbose=False)[1])
+    if n_benchmark_assets > 0:
+        min_vol = _std_vol(dict(probe.clean_weights()), cov_matrix, n_std)
+    else:
+        min_vol = float(probe.portfolio_performance(verbose=False)[1])
 
     # Clamp upward with a tiny margin so the constraint isn't on the boundary
     effective = max(target_volatility, min_vol + 1e-6)
@@ -165,7 +178,14 @@ def _solve_with_target(
     # Solve at the effective target on a fresh instance
     ef = make_ef()
     weights = dict(ef.efficient_risk(effective))
-    return weights, effective
+
+    # Compute the ACTUAL std-asset vol achieved (for the UI)
+    if n_benchmark_assets > 0:
+        achieved = _std_vol(weights, cov_matrix, n_std)
+    else:
+        achieved = float(ef.portfolio_performance(verbose=False)[1])
+
+    return weights, achieved
 
 
 def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:

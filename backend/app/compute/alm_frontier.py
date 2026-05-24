@@ -120,11 +120,47 @@ class AlmEfficientFrontier(EfficientFrontier):
         return self._make_output_weights()
 
     def min_volatility(self):
-        self._objective = objective_functions.portfolio_variance(
-            self._w, self.cov_matrix
+        """Minimise the volatility of the standard-asset block (not the full extended
+        portfolio). Pinned benchmark assets are fixed; this gives the correct
+        'minimum feasible std-asset σ' for use as a probe floor."""
+        n_std = self.n_assets - self.n_benchmark_assets
+        cov = (
+            self.cov_matrix
+            if isinstance(self.cov_matrix, np.ndarray)
+            else self.cov_matrix.values
         )
+        std_cov = cov[:n_std, :n_std]
+        std_indices = list(range(n_std))
+
+        self._objective = cp.quad_form(self._w[std_indices], std_cov)
         for obj in self._additional_objectives:
             self._objective += obj
 
         self._make_weight_sum_constraint(is_market_neutral=False)
+        return self._solve_cvxpy_opt_problem()
+
+    def efficient_risk(self, target_volatility, market_neutral=False):
+        """Maximise return for a target VOLATILITY of the standard-asset block.
+
+        The pinned benchmark assets contribute to total portfolio variance but are
+        not bounded by target_volatility — the user only controls the standard
+        allocation. This matches the UI's mental model where the slider is the
+        risk of the active investment decisions.
+        """
+        target_variance = target_volatility ** 2
+        n_std = self.n_assets - self.n_benchmark_assets
+
+        cov = (
+            self.cov_matrix
+            if isinstance(self.cov_matrix, np.ndarray)
+            else self.cov_matrix.values
+        )
+        std_cov = cov[:n_std, :n_std]
+        std_indices = list(range(n_std))
+
+        self.add_constraint(
+            lambda w: cp.quad_form(w[std_indices], std_cov) <= target_variance
+        )
+        self._objective = -self._w @ self.expected_returns
+        self._make_weight_sum_constraint(market_neutral)
         return self._solve_cvxpy_opt_problem()
