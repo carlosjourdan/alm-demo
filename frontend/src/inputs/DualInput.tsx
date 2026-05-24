@@ -53,7 +53,7 @@ export function DualInput({ kind, onParsed, renderForm }: Props) {
             }
             onClick={() => setMode("form")}
           >
-            Form
+            + Form
           </button>
         </div>
       </div>

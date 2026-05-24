@@ -1,5 +1,6 @@
 import { DualInput } from "../inputs/DualInput";
-import { LiabilitiesForm } from "../inputs/LiabilitiesForm";
+import { NewLiabilityForm } from "../inputs/NewLiabilityForm";
+import { LiabilityCard } from "../inputs/LiabilityCard";
 import { useAppStore } from "../store/store";
 import type { Liability } from "../store/types";
 
@@ -23,15 +24,18 @@ export function Stop4Liabilities() {
       <DualInput
         kind="liabilities"
         onParsed={(items) => setLiabilities([...liabilities, ...(items as Liability[])])}
-        renderForm={() => <LiabilitiesForm />}
+        renderForm={() => <NewLiabilityForm />}
       />
 
       {liabilities.length > 0 && (
         <div className="space-y-2">
-          {liabilities.map((l) => (
-            <div key={l.name} className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-sm">
-              <strong>{l.name}</strong> · exposure {(l.exposure * 100).toFixed(0)}% · idio vol {(l.idiosyncratic_vol * 100).toFixed(1)}%
-            </div>
+          {liabilities.map((l, i) => (
+            <LiabilityCard
+              key={i}
+              liability={l}
+              onChange={(next) => setLiabilities(liabilities.map((x, j) => (j === i ? next : x)))}
+              onRemove={() => setLiabilities(liabilities.filter((_, j) => j !== i))}
+            />
           ))}
         </div>
       )}

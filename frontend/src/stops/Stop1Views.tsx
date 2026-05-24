@@ -1,5 +1,6 @@
 import { DualInput } from "../inputs/DualInput";
-import { ViewsForm } from "../inputs/ViewsForm";
+import { NewViewForm } from "../inputs/NewViewForm";
+import { ViewCard } from "../inputs/ViewCard";
 import { useAppStore } from "../store/store";
 import type { View } from "../store/types";
 
@@ -42,24 +43,20 @@ export function Stop1Views() {
       <DualInput
         kind="views"
         onParsed={(items) => setViews([...views, ...(items as View[])])}
-        renderForm={() => <ViewsForm mktReturns={mktReturns} />}
+        renderForm={() => <NewViewForm mktReturns={mktReturns} />}
       />
 
       {views.length > 0 && (
         <div className="space-y-2">
-          {views.map((v) => {
-            const mktImplied = Object.entries(v.picking).reduce(
-              (acc, [rf, w]) => acc + w * (mktReturns[rf] ?? 0),
-              0,
-            );
-            return (
-              <div key={v.name} className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm">
-                <strong>{v.name}</strong> · E[R-Rf] {(v.expected_return * 100).toFixed(1)}%{" "}
-                <span className="text-slate-500">(vs {(mktImplied * 100).toFixed(1)}% mkt)</span>
-                {" "}· conf {(v.confidence * 100).toFixed(0)}%
-              </div>
-            );
-          })}
+          {views.map((v, i) => (
+            <ViewCard
+              key={i}
+              view={v}
+              mktReturns={mktReturns}
+              onChange={(next) => setViews(views.map((x, j) => (j === i ? next : x)))}
+              onRemove={() => setViews(views.filter((_, j) => j !== i))}
+            />
+          ))}
         </div>
       )}
 
