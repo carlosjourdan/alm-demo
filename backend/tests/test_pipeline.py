@@ -87,32 +87,24 @@ def test_pipeline_net_volatility_vs_asset_volatility():
     )
 
 
-def test_asset_correlated_with_factor_increases_total_factor_exposure():
-    """Owning a MAG7-correlated asset (kind='asset', exposure=0.3, loading=1.0) sets L_agg[MAG7]=0.3.
-
-    Under the net-vol semantics the optimizer constrains (w_std - L_agg)^T Σ (w_std - L_agg).
-    With a strong bullish MAG7 view, the optimizer PUSHES w_MAG7 toward L_agg[MAG7] + more
-    (higher MAG7 allocation is 'free' net-variance-wise up to L_agg). So total effective MAG7
-    exposure (std_MAG7 + pin_exposure * pin_loading) increases substantially vs the base.
+def test_asset_correlated_with_factor_reduces_portfolio_allocation_to_that_factor():
+    """Owning a MAG7-correlated asset (kind='asset', exposure=0.3, loading=0.6) means we
+    already carry MAG7 risk — the optimizer should DIVERSIFY AWAY from additional MAG7
+    exposure in the std-asset portfolio (L_agg_signed[MAG7] = -0.3*0.6 = -0.18, so the
+    constraint pulls w_std[MAG7] below the no-lia baseline).
     """
-    from app.schemas import AppState, Liability, View
+    from app.schemas import AppState, Liability
 
-    view = View(
-        name="MAG7 rocks",
-        picking={"MAG7": 1.0, "SP493": -1.0},
-        expected_return=0.06,
-        confidence=0.7,
-    )
-    base = AppState(views=[view], liabilities=[], target_volatility=0.12)
+    base = AppState(views=[], liabilities=[], target_volatility=0.12)
     with_asset = AppState(
-        views=[view],
+        views=[],
         liabilities=[
             Liability(
                 name="ai_startup",
                 kind="asset",
                 exposure=0.3,
-                idiosyncratic_vol=0.10,
-                factor_loadings={"MAG7": 1.0},
+                idiosyncratic_vol=0.25,
+                factor_loadings={"MAG7": 0.6},
             )
         ],
         target_volatility=0.12,
@@ -120,38 +112,33 @@ def test_asset_correlated_with_factor_increases_total_factor_exposure():
     out_base = compute_outputs(base)
     out_with = compute_outputs(with_asset)
 
-    # Total effective MAG7 exposure = std-block MAG7 + pin contribution
-    total_mag7 = _w(out_with.recommended_weights, "MAG7") + 0.3 * 1.0
-    base_mag7 = _w(out_base.no_liability_weights, "MAG7")
-    assert total_mag7 > base_mag7 + 0.1, (
-        "Total MAG7 exposure (std + pin) should be higher than base no-lia MAG7. "
-        f"base_mag7={base_mag7:.4f}, total_with_pin={total_mag7:.4f}"
+    # w_std[MAG7] in the recommended portfolio should be closer to 0 (avoid amplifying
+    # the asset's exposure) than in the no-lia portfolio.
+    assert _w(out_with.recommended_weights, "MAG7") < _w(out_base.no_liability_weights, "MAG7") - 1e-3, (
+        f"Asset with +MAG7 loading should reduce portfolio MAG7 (diversification). "
+        f"base={_w(out_base.no_liability_weights, 'MAG7'):.4f}, "
+        f"with_asset={_w(out_with.recommended_weights, 'MAG7'):.4f}"
     )
 
 
-def test_liability_correlated_with_factor_kind_is_semantic_only():
-    """asset vs liability kind is semantic: both produce the same optimizer input.
-    Under net-vol semantics, both kinds produce L_agg[MAG7]=0.3, so the optimizer
-    treats them identically — total effective MAG7 exposure (std + pin) is the same
-    for both kinds."""
-    from app.schemas import AppState, Liability, View
+def test_liability_correlated_with_factor_increases_portfolio_allocation_to_track_it():
+    """A MAG7-correlated liability (kind='liability', exposure=0.3, loading=0.6) is an obligation
+    we OWE — the optimizer should HEDGE by INCREASING MAG7 exposure in the std-asset portfolio
+    (L_agg_signed[MAG7] = +0.3*0.6 = +0.18, so the constraint pulls w_std[MAG7] above the
+    no-lia baseline).
+    """
+    from app.schemas import AppState, Liability
 
-    view = View(
-        name="MAG7 rocks",
-        picking={"MAG7": 1.0, "SP493": -1.0},
-        expected_return=0.06,
-        confidence=0.7,
-    )
-    base = AppState(views=[view], liabilities=[], target_volatility=0.12)
+    base = AppState(views=[], liabilities=[], target_volatility=0.12)
     with_lia = AppState(
-        views=[view],
+        views=[],
         liabilities=[
             Liability(
                 name="mag7_linked_obligation",
                 kind="liability",
                 exposure=0.3,
-                idiosyncratic_vol=0.10,
-                factor_loadings={"MAG7": 1.0},
+                idiosyncratic_vol=0.08,
+                factor_loadings={"MAG7": 0.6},
             )
         ],
         target_volatility=0.12,
@@ -159,11 +146,11 @@ def test_liability_correlated_with_factor_kind_is_semantic_only():
     out_base = compute_outputs(base)
     out_with = compute_outputs(with_lia)
 
-    # Total MAG7 (std + pin) should exceed the base no-lia MAG7 by the pin contribution
-    total_mag7 = _w(out_with.recommended_weights, "MAG7") + 0.3 * 1.0
-    base_mag7 = _w(out_base.no_liability_weights, "MAG7")
-    assert total_mag7 > base_mag7 + 0.1, (
-        f"total MAG7 exposure (std+pin)={total_mag7:.4f} should exceed base {base_mag7:.4f} by pin amount"
+    # w_std[MAG7] should be PULLED TOWARD the liability's MAG7 profile (hedging direction)
+    assert _w(out_with.recommended_weights, "MAG7") > _w(out_base.no_liability_weights, "MAG7") + 1e-3, (
+        f"Liability with +MAG7 loading should increase portfolio MAG7 (hedging). "
+        f"base={_w(out_base.no_liability_weights, 'MAG7'):.4f}, "
+        f"with_lia={_w(out_with.recommended_weights, 'MAG7'):.4f}"
     )
 
 
@@ -261,8 +248,10 @@ def test_target_volatility_moves_recommended_portfolio_even_with_large_pin():
         f"Slider should move std-asset allocation. Got total L1 diff = {diff:.4f}. "
         f"low: {out_low.recommended_weights}, high: {out_high.recommended_weights}"
     )
-    # And the effective target (net-of-liability σ) should be higher at 0.20 vs 0.05
-    assert out_high.effective_target_volatility > out_low.effective_target_volatility + 0.05
+    # And the effective target (net-of-liability σ) should be higher at 0.20 vs 0.05.
+    # With kind="asset" sign fix, the min-feasible floor is ~0.18, so the low case is
+    # clamped there and the gap is ~0.018. Any positive gap confirms the constraint responds.
+    assert out_high.effective_target_volatility > out_low.effective_target_volatility + 0.01
 
 
 def test_target_volatility_controls_net_vol_in_alm_path():
@@ -293,3 +282,60 @@ def test_target_volatility_controls_net_vol_in_alm_path():
             assert abs(out.recommended_metrics.net_volatility - sigma) < 1e-3, (
                 f"sigma={sigma}: unclamped but net_vol={out.recommended_metrics.net_volatility:.6f}"
             )
+
+
+def test_asset_and_liability_have_opposite_direction_on_portfolio_factor_weight():
+    """Same factor loading, same exposure — asset and liability should pull w_std
+    in OPPOSITE directions because of the sign of their contribution to L_agg."""
+    from app.schemas import AppState, Liability
+
+    base = AppState(views=[], liabilities=[], target_volatility=0.12)
+    with_asset = AppState(
+        views=[],
+        liabilities=[
+            Liability(
+                name="mag7_asset",
+                kind="asset",
+                exposure=0.3,
+                idiosyncratic_vol=0.08,
+                factor_loadings={"MAG7": 0.6},
+            )
+        ],
+        target_volatility=0.12,
+    )
+    with_lia = AppState(
+        views=[],
+        liabilities=[
+            Liability(
+                name="mag7_liability",
+                kind="liability",
+                exposure=0.3,
+                idiosyncratic_vol=0.08,
+                factor_loadings={"MAG7": 0.6},
+            )
+        ],
+        target_volatility=0.12,
+    )
+
+    base_out = compute_outputs(base)
+    asset_out = compute_outputs(with_asset)
+    lia_out = compute_outputs(with_lia)
+
+    base_w = _w(base_out.no_liability_weights, "MAG7")
+    asset_w = _w(asset_out.recommended_weights, "MAG7")
+    lia_w = _w(lia_out.recommended_weights, "MAG7")
+
+    # Asset pushes w_std[MAG7] DOWN; liability pushes UP. They straddle the baseline.
+    assert asset_w < base_w - 1e-3, (
+        f"Asset with +MAG7 loading should reduce portfolio MAG7. "
+        f"base={base_w:.4f}, asset={asset_w:.4f}"
+    )
+    assert lia_w > base_w + 1e-3, (
+        f"Liability with +MAG7 loading should increase portfolio MAG7 (hedging). "
+        f"base={base_w:.4f}, lia={lia_w:.4f}"
+    )
+    # And the asset-case w is strictly less than the liability-case w
+    assert asset_w + 1e-3 < lia_w, (
+        f"Asset and liability should pull in opposite directions. "
+        f"asset_w={asset_w:.4f}, lia_w={lia_w:.4f}"
+    )

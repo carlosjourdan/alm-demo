@@ -107,12 +107,14 @@ def _portfolio_metrics(
     asset_vol = float(np.sqrt(max(0.0, asset_var)))
 
     # Net volatility: surplus formulation — always uses L_agg regardless of portfolio type
+    # Sign convention: liabilities +e·L (we owe, hedge), assets -e·L (we own, diversify)
     l_agg = np.zeros(len(risk_factors))
     sigma_l_idio_sq = 0.0
     for lia in liabilities:
         e = lia.exposure
+        sign = -1.0 if lia.kind == "asset" else 1.0
         loadings = np.array([lia.factor_loadings.get(rf, 0.0) for rf in risk_factors])
-        l_agg += e * loadings
+        l_agg += sign * e * loadings
         sigma_l_idio_sq += (e * lia.idiosyncratic_vol) ** 2
 
     net_factor = w - l_agg
@@ -156,16 +158,23 @@ def _net_vol_std_block(
 def _aggregated_liability_factors(
     state: "AppState", risk_factors: list[str]
 ) -> "tuple[np.ndarray, float]":
-    """Return (L_agg, idio_variance_sum) for the ALM net-vol constraint.
+    """Return (L_agg_signed, idio_variance_sum) for the surplus-volatility constraint.
 
-    L_agg[i] = sum_l( e_l * factor_loadings_l[risk_factors[i]] )
-    idio_variance_sum = sum_l( (e_l * σ_ε_l)^2 )
+    Sign convention: liabilities contribute +e·L (we owe → optimizer hedges by
+    tracking the liability's factor profile). Assets contribute -e·L (we already
+    own → optimizer diversifies away from the asset's factor profile). Idio
+    variance is always positive (it adds to total wealth variance regardless of
+    sign — the random epsilon is real either way).
+
+    Net wealth change: ΔW = (w_a − L_agg_signed)·r + idio
+    where L_agg_signed = Σ_liab e·L − Σ_assets e·L
     """
     L_agg = np.zeros(len(risk_factors))
     idio_sum = 0.0
     for lia in state.liabilities:
+        sign = -1.0 if lia.kind == "asset" else 1.0
         for i, rf in enumerate(risk_factors):
-            L_agg[i] += lia.exposure * lia.factor_loadings.get(rf, 0.0)
+            L_agg[i] += sign * lia.exposure * lia.factor_loadings.get(rf, 0.0)
         idio_sum += (lia.exposure * lia.idiosyncratic_vol) ** 2
     return L_agg, idio_sum
 
