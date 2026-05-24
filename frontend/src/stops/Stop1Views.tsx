@@ -47,11 +47,19 @@ export function Stop1Views() {
 
       {views.length > 0 && (
         <div className="space-y-2">
-          {views.map((v) => (
-            <div key={v.name} className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm">
-              <strong>{v.name}</strong> · E[R-Rf] {(v.expected_return * 100).toFixed(1)}% · conf {(v.confidence * 100).toFixed(0)}%
-            </div>
-          ))}
+          {views.map((v) => {
+            const mktImplied = Object.entries(v.picking).reduce(
+              (acc, [rf, w]) => acc + w * (mktReturns[rf] ?? 0),
+              0,
+            );
+            return (
+              <div key={v.name} className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm">
+                <strong>{v.name}</strong> · E[R-Rf] {(v.expected_return * 100).toFixed(1)}%{" "}
+                <span className="text-slate-500">(vs {(mktImplied * 100).toFixed(1)}% mkt)</span>
+                {" "}· conf {(v.confidence * 100).toFixed(0)}%
+              </div>
+            );
+          })}
         </div>
       )}
 
