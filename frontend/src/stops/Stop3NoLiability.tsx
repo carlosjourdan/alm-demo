@@ -28,7 +28,7 @@ export function Stop3NoLiability() {
       <MetricBlock
         label="No-liabilities portfolio"
         metrics={outputs.no_liability_metrics}
-        netHighlight="bad"
+        showNet={false}
       />
       <div className="flex justify-end">
         <button
