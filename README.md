@@ -1,19 +1,28 @@
-Black Litterman / ALM Portfolio Optimization demonstration
+Black Litterman / ALM Portfolio Optimization
 
-[Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+This repo hosts two applications:
 
-```bash 
-# clone the repo
-git clone https://github.com/carlosjourdan/alm-demo.git
+- **`dash/`** — original Dash demo, kept as a frozen reference.
+  ```bash
+  cd dash && uv sync && uv run main.py
+  ```
+  Open http://127.0.0.1:8050/
 
-# install dependencies
-cd dash
-uv sync
+- **`backend/` + `frontend/`** — wealth-advisor narrative app (FastAPI + static React). To run locally:
+  ```bash
+  # terminal 1 — backend
+  cd backend && uv sync
+  export ANTHROPIC_API_KEY=...   # required for the /parse LLM endpoint
+  uv run uvicorn app.main:app --reload --port 8000
 
-# run the app
-uv run main.py
+  # terminal 2 — frontend
+  cd frontend && npm install && npm run dev
+  ```
+  Open http://localhost:5173/
 
-# Open the app in the browser at  http://127.0.0.1:8050/
+Or use the convenience dev script:
+```bash
+./scripts/dev.sh
 ```
 
-Change the folder in data.py to "br" or "global" to see the results for the respective markets.
+The two apps share the data files under `data/`.
