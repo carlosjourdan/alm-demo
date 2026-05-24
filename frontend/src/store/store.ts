@@ -12,6 +12,7 @@ interface StoreState {
   removeView: (name: string) => void;
   setLiabilities: (lia: Liability[]) => void;
   setAllowShorting: (b: boolean) => void;
+  setDelta: (delta: number) => void;
   setOutputs: (out: Outputs) => void;
   setError: (msg: string | null) => void;
   goToStep: (step: 1 | 2 | 3 | 4 | 5) => void;
@@ -40,6 +41,7 @@ export const useAppStore = create<StoreState>((set) => ({
     })),
   setLiabilities: (liabilities) => set((s) => ({ inputs: { ...s.inputs, liabilities } })),
   setAllowShorting: (b) => set((s) => ({ inputs: { ...s.inputs, allow_shorting: b } })),
+  setDelta: (delta) => set((s) => ({ inputs: { ...s.inputs, delta } })),
   setOutputs: (out) => set({ outputs: out, lastError: null }),
   setError: (msg) => set({ lastError: msg }),
   goToStep: (step) => set({ currentStep: step }),

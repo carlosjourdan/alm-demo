@@ -27,4 +27,6 @@ def compute_outputs(state: AppState) -> Outputs:
             expected_risk=alm.expected_risk,
             shortfall_flag=_shortfall_flag(alm.expected_risk),
         ),
+        no_liability_metrics=alm.no_liability_metrics,
+        recommended_metrics=alm.recommended_metrics,
     )

@@ -26,10 +26,18 @@ export interface Metrics {
   shortfall_flag: "low" | "medium" | "high";
 }
 
+export interface PortfolioMetrics {
+  expected_return: number;
+  asset_volatility: number;
+  net_volatility: number;
+}
+
 export interface Outputs {
   mkt_returns: Record<string, number>;
   bl_returns: Record<string, number>;
   no_liability_weights: Record<string, number>;
   recommended_weights: Record<string, number>;
   metrics: Metrics;
+  no_liability_metrics: PortfolioMetrics;
+  recommended_metrics: PortfolioMetrics;
 }

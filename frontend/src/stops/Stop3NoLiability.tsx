@@ -1,3 +1,4 @@
+import { MetricBlock } from "../lib/MetricBlock";
 import { AllocationBars } from "../lib/visx/AllocationBars";
 import { useAppStore } from "../store/store";
 
@@ -24,6 +25,11 @@ export function Stop3NoLiability() {
           Pure mean-variance optimum given your views. Assumes no obligations — this is what the math says alone.
         </p>
       </div>
+      <MetricBlock
+        label="No-liabilities portfolio"
+        metrics={outputs.no_liability_metrics}
+        netHighlight="bad"
+      />
       <div className="flex justify-end">
         <button
           onClick={() => goTo(4)}

@@ -9,6 +9,7 @@ export function Stop1Views() {
   const setViews = useAppStore((s) => s.setViews);
   const outputs = useAppStore((s) => s.outputs);
   const goTo = useAppStore((s) => s.goToStep);
+  const currentStep = useAppStore((s) => s.currentStep);
 
   const mktReturns = outputs?.mkt_returns ?? {};
 
@@ -60,14 +61,16 @@ export function Stop1Views() {
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button
-          onClick={() => goTo(2)}
-          className="bg-blue-600 text-white px-5 py-2 rounded-md text-sm font-semibold"
-        >
-          {views.length === 0 ? "Continue without views" : "Continue →"}
-        </button>
-      </div>
+      {views.length === 0 && currentStep < 2 && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => goTo(2)}
+            className="bg-blue-600 text-white px-5 py-2 rounded-md text-sm font-semibold"
+          >
+            Continue without views
+          </button>
+        </div>
+      )}
     </section>
   );
 }

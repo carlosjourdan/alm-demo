@@ -35,8 +35,20 @@ def test_outputs_round_trip():
             "expected_risk": 0.11,
             "shortfall_flag": "low",
         },
+        no_liability_metrics={
+            "expected_return": 0.07,
+            "asset_volatility": 0.10,
+            "net_volatility": 0.14,
+        },
+        recommended_metrics={
+            "expected_return": 0.08,
+            "asset_volatility": 0.11,
+            "net_volatility": 0.11,
+        },
     )
     assert out.metrics.shortfall_flag == "low"
+    assert out.no_liability_metrics.net_volatility == 0.14
+    assert out.recommended_metrics.net_volatility == 0.11
 
 
 def test_confidence_boundary_values():

@@ -1,3 +1,4 @@
+import { MetricBlock } from "../lib/MetricBlock";
 import { AllocationBars } from "../lib/visx/AllocationBars";
 import { DeltaBars } from "../lib/visx/DeltaBars";
 import { useAppStore } from "../store/store";
@@ -66,6 +67,13 @@ export function Stop5Recommended() {
                 width={280}
               />
             </div>
+            <div className="mt-3">
+              <MetricBlock
+                label="No liabilities"
+                metrics={outputs.no_liability_metrics}
+                netHighlight="bad"
+              />
+            </div>
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-wide text-orange-600 font-semibold mb-1">
@@ -84,6 +92,13 @@ export function Stop5Recommended() {
               maxV={maxAlloc}
               width={280}
             />
+            <div className="mt-3">
+              <MetricBlock
+                label="Recommended"
+                metrics={outputs.recommended_metrics}
+                netHighlight="good"
+              />
+            </div>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-3 mt-6">

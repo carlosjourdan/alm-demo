@@ -5,6 +5,8 @@ const labels = ["Views", "Returns", "No-liability portfolio", "Liabilities", "Re
 export function StepIndicator() {
   const current = useAppStore((s) => s.currentStep);
   const goTo = useAppStore((s) => s.goToStep);
+  const delta = useAppStore((s) => s.inputs.delta);
+  const setDelta = useAppStore((s) => s.setDelta);
 
   return (
     <nav className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200">
@@ -24,6 +26,20 @@ export function StepIndicator() {
             {labels[n - 1]}
           </button>
         ))}
+        <div className="ml-auto flex items-center gap-3 text-xs text-slate-600">
+          <label htmlFor="risk-aversion" className="font-medium">Risk aversion (δ)</label>
+          <input
+            id="risk-aversion"
+            type="range"
+            min={0.5}
+            max={6}
+            step={0.1}
+            value={delta}
+            onChange={(e) => setDelta(Number(e.target.value))}
+            className="w-32 accent-blue-600"
+          />
+          <span className="font-semibold tabular-nums w-8">{delta.toFixed(1)}</span>
+        </div>
       </div>
     </nav>
   );

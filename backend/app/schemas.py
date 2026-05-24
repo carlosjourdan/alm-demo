@@ -31,12 +31,20 @@ class Metrics(BaseModel):
     shortfall_flag: Literal["low", "medium", "high"]
 
 
+class PortfolioMetrics(BaseModel):
+    expected_return: float
+    asset_volatility: float
+    net_volatility: float
+
+
 class Outputs(BaseModel):
     mkt_returns: dict[str, float]
     bl_returns: dict[str, float]
     no_liability_weights: dict[str, float]
     recommended_weights: dict[str, float]
     metrics: Metrics
+    no_liability_metrics: PortfolioMetrics
+    recommended_metrics: PortfolioMetrics
 
 
 class ParseRequest(BaseModel):
