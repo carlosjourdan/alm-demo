@@ -31,4 +31,12 @@ def parse_with_claude(kind: str, text: str) -> dict[str, Any]:
     )
 
     raw = response.content[0].text.strip()
+    # Strip markdown code fences if the model wraps the JSON in ```json ... ```
+    if raw.startswith("```"):
+        lines = raw.splitlines()
+        # Drop the opening fence line (```json or ```) and the closing ``` line
+        inner_lines = lines[1:]
+        if inner_lines and inner_lines[-1].strip() == "```":
+            inner_lines = inner_lines[:-1]
+        raw = "\n".join(inner_lines).strip()
     return json.loads(raw)
