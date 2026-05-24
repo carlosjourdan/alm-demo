@@ -22,7 +22,7 @@ export function Stop4Liabilities() {
 
       <DualInput
         kind="liabilities"
-        onParsed={(items) => setLiabilities(items as Liability[])}
+        onParsed={(items) => setLiabilities([...liabilities, ...(items as Liability[])])}
         renderForm={() => <LiabilitiesForm />}
       />
 

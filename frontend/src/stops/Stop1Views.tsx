@@ -41,7 +41,7 @@ export function Stop1Views() {
 
       <DualInput
         kind="views"
-        onParsed={(items) => setViews(items as View[])}
+        onParsed={(items) => setViews([...views, ...(items as View[])])}
         renderForm={() => <ViewsForm mktReturns={mktReturns} />}
       />
 
