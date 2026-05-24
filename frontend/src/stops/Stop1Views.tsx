@@ -6,7 +6,10 @@ import type { View } from "../store/types";
 export function Stop1Views() {
   const views = useAppStore((s) => s.inputs.views);
   const setViews = useAppStore((s) => s.setViews);
+  const outputs = useAppStore((s) => s.outputs);
   const goTo = useAppStore((s) => s.goToStep);
+
+  const mktReturns = outputs?.mkt_returns ?? {};
 
   return (
     <section className="space-y-5">
@@ -20,10 +23,26 @@ export function Stop1Views() {
         </div>
       </header>
 
+      {Object.keys(mktReturns).length > 0 && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="text-xs text-slate-500 uppercase tracking-wide mb-2">
+            Market-implied excess returns (E[R-Rf]) — anchors for your views
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+            {Object.entries(mktReturns).map(([rf, r]) => (
+              <div key={rf} className="bg-white border border-slate-200 rounded-md p-2">
+                <div className="text-[10px] text-slate-500 uppercase">{rf}</div>
+                <div className="font-bold text-slate-900">{(r * 100).toFixed(1)}%</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <DualInput
         kind="views"
         onParsed={(items) => setViews(items as View[])}
-        renderForm={() => <ViewsForm />}
+        renderForm={() => <ViewsForm mktReturns={mktReturns} />}
       />
 
       {views.length > 0 && (

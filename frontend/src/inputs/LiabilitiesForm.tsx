@@ -1,3 +1,4 @@
+import { PercentInput } from "./PercentInput";
 import { useAppStore } from "../store/store";
 
 const RISK_FACTORS = ["MAG7", "SP493", "MSCI_EU", "MSCI_JP", "MSCI_CN", "GFI"];
@@ -54,21 +55,24 @@ export function LiabilitiesForm() {
                 />
               </td>
               <td className="px-3 py-2">
-                <input
-                  type="number"
-                  step="0.05"
-                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                <PercentInput
                   value={l.exposure}
-                  onChange={(e) => update(i, { exposure: Number(e.target.value) })}
+                  step={1}
+                  min={0}
+                  max={100}
+                  decimals={1}
+                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                  onChange={(val) => update(i, { exposure: val })}
                 />
               </td>
               <td className="px-3 py-2">
-                <input
-                  type="number"
-                  step="0.01"
-                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                <PercentInput
                   value={l.idiosyncratic_vol}
-                  onChange={(e) => update(i, { idiosyncratic_vol: Number(e.target.value) })}
+                  step={0.5}
+                  min={0}
+                  decimals={1}
+                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                  onChange={(val) => update(i, { idiosyncratic_vol: val })}
                 />
               </td>
               {RISK_FACTORS.map((f) => (

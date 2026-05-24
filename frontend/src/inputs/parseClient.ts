@@ -1,6 +1,6 @@
 import type { Liability, View } from "../store/types";
 
-const BACKEND_URL = "http://localhost:8001";
+const BACKEND_URL = "";   // empty = same origin; vite proxies /parse to backend
 
 export interface ParseResult<T> {
   items: T[];

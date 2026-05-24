@@ -25,7 +25,7 @@ describe("parseInput", () => {
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toBe("http://localhost:8000/parse");
+    expect(url).toBe("/parse");
     expect(init.method).toBe("POST");
     expect(init.headers).toEqual({ "Content-Type": "application/json" });
     expect(JSON.parse(init.body)).toEqual({ kind: "views", text: "MAG7 will rip" });

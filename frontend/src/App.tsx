@@ -16,7 +16,11 @@ export default function App() {
   const wsRef = useRef<WsClient | null>(null);
 
   useEffect(() => {
-    wsRef.current = createWsClient("ws://localhost:8001/ws", setOutputs, setError);
+    wsRef.current = createWsClient(
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+      setOutputs,
+      setError,
+    );
     return () => wsRef.current?.close();
   }, [setOutputs, setError]);
 

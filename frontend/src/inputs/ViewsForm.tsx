@@ -1,8 +1,13 @@
+import { PercentInput } from "./PercentInput";
 import { useAppStore } from "../store/store";
 
 const RISK_FACTORS = ["MAG7", "SP493", "MSCI_EU", "MSCI_JP", "MSCI_CN", "GFI"];
 
-export function ViewsForm() {
+interface Props {
+  mktReturns: Record<string, number>;
+}
+
+export function ViewsForm({ mktReturns }: Props) {
   const views = useAppStore((s) => s.inputs.views);
   const setViews = useAppStore((s) => s.setViews);
 
@@ -30,6 +35,10 @@ export function ViewsForm() {
     );
   }
 
+  function impliedReturn(picking: Record<string, number>): number {
+    return RISK_FACTORS.reduce((acc, rf) => acc + (picking[rf] ?? 0) * (mktReturns[rf] ?? 0), 0);
+  }
+
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <table className="w-full text-sm">
@@ -39,7 +48,10 @@ export function ViewsForm() {
             {RISK_FACTORS.map((f) => (
               <th key={f} className="text-left px-3 py-2">{f}</th>
             ))}
-            <th className="text-left px-3 py-2">E[R-Rf]</th>
+            <th className="text-left px-3 py-2" title="Market-implied excess return given these weights">
+              E[R-Rf] mkt
+            </th>
+            <th className="text-left px-3 py-2">E[R-Rf] view</th>
             <th className="text-left px-3 py-2">Conf</th>
           </tr>
         </thead>
@@ -64,28 +76,27 @@ export function ViewsForm() {
                   />
                 </td>
               ))}
+              <td className="px-3 py-2 text-slate-500 tabular-nums">
+                {(impliedReturn(v.picking) * 100).toFixed(2)}%
+              </td>
               <td className="px-3 py-2">
-                <input
-                  type="number"
-                  step="0.01"
-                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                <PercentInput
                   value={v.expected_return}
-                  onChange={(e) =>
-                    updateRow(i, { expected_return: Number(e.target.value) })
-                  }
+                  step={0.5}
+                  decimals={1}
+                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                  onChange={(val) => updateRow(i, { expected_return: val })}
                 />
               </td>
               <td className="px-3 py-2">
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0"
-                  max="1"
-                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                <PercentInput
                   value={v.confidence}
-                  onChange={(e) =>
-                    updateRow(i, { confidence: Number(e.target.value) })
-                  }
+                  step={5}
+                  min={0}
+                  max={100}
+                  decimals={0}
+                  className="w-16 border border-slate-200 rounded px-1.5 py-1"
+                  onChange={(val) => updateRow(i, { confidence: val })}
                 />
               </td>
             </tr>
