@@ -77,7 +77,7 @@ export function Stop5Recommended() {
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-wide text-orange-600 font-semibold mb-1">
-              Impact of liabilities (Δ)
+              Impact of ALM
             </div>
             <DeltaBars delta={delta} keys={keys} width={280} />
           </div>
