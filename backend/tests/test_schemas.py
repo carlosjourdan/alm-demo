@@ -53,11 +53,14 @@ def test_idiosyncratic_vol_boundary():
 
 
 def test_liability_exposure_constraints():
+    # Positive (liability/obligation) and negative (income/asset) both valid in [-1, 1]
     Liability(name="l", exposure=0.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
-    with pytest.raises(ValidationError):
-        Liability(name="l", exposure=0.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    Liability(name="l", exposure=-0.3, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    Liability(name="l", exposure=0.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
     with pytest.raises(ValidationError):
         Liability(name="l", exposure=1.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=-1.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
 
 
 def test_tau_delta_must_be_positive():

@@ -12,3 +12,6 @@ local
 
 # Brainstorming sessions
 .superpowers/
+
+# Secrets
+.env

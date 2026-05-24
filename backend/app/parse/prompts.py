@@ -54,10 +54,15 @@ Return a JSON object with this exact shape:
   "notes": "optional caveats, or null"
 }
 
+Sign convention for `exposure` — the most important rule:
+- POSITIVE exposure: a future cash OUTFLOW the client must fund. Examples: "college fund", "retirement spending", "loan payments", "tuition", "needs $X for Y", "liability", "obligation".
+- NEGATIVE exposure: a future cash INFLOW or already-held asset that OFFSETS funding needs. Examples: "salary", "income", "dividends", "rental income", "pension", "social security", "owns a house worth", "asset", "inheritance expected", "bond coupons". These reduce the net liability the portfolio must match.
+- An advisor describing a client's full picture often mixes both — emit one item per stream/asset, with the appropriate sign.
+
 Heuristics for translation:
 - Short horizon (< 5 yr): idiosyncratic_vol ~0.03, factor_loadings favor GFI (cash/short bonds).
 - Medium horizon (5-15 yr): idiosyncratic_vol ~0.06, balanced loadings.
 - Long horizon (> 15 yr): idiosyncratic_vol ~0.10, factor_loadings favor SP493 / MAG7.
-- Exposure = liability_amount / total_portfolio_value. If portfolio value unknown, infer reasonable proportions across goals so they sum to <= 1.
+- |Exposure| = item_amount / total_portfolio_value. If portfolio value unknown, infer reasonable proportions across all items so |exposures| sum to a sensible total (positives can exceed negatives; the optimizer handles both).
 
 Return ONLY the JSON object, nothing else."""

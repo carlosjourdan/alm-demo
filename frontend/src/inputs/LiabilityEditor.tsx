@@ -45,10 +45,10 @@ export function LiabilityEditor({
           <PercentInput
             value={draft.exposure}
             step={1}
-            min={0}
+            min={-100}
             max={100}
             decimals={1}
-            className="border border-slate-200 rounded px-2 py-1.5 text-sm w-16"
+            className="border border-slate-200 rounded px-2 py-1.5 text-sm w-20"
             onChange={(val) => setDraft((d) => ({ ...d, exposure: val }))}
           />
         </div>
