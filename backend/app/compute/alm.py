@@ -81,13 +81,15 @@ def _portfolio_metrics(
     market: MarketData,
     bl: BLResult,
     liabilities,
-    is_recommended: bool,
 ) -> PortfolioMetrics:
     """Compute expected_return, asset_volatility, and net_volatility for a portfolio.
 
     w_assets: weights keyed on standard risk factor names only.
     liabilities: list[Liability] from AppState.
-    is_recommended: if True, net_volatility == asset_volatility (pinned synthetics cancel perfectly).
+
+    net_volatility is always computed as sqrt((w - L_agg)^T Σ (w - L_agg) + idio_sum),
+    which is the textbook surplus volatility / funding-gap σ.  When liabilities is empty,
+    L_agg = 0 so net_volatility == asset_volatility.
     """
     risk_factors = market.risk_factors
     bl_cov = bl.bl_cov  # standard-factor BL posterior covariance
@@ -104,24 +106,18 @@ def _portfolio_metrics(
     asset_var = float(w.dot(cov_mat).dot(w))
     asset_vol = float(np.sqrt(max(0.0, asset_var)))
 
-    # Net volatility
-    if is_recommended:
-        # Pinned synthetics perfectly cancel liability cash flows;
-        # net portfolio factor exposure = w_assets; idio from pin and liability cancel.
-        net_vol = asset_vol
-    else:
-        # Aggregate liability factor exposure: L_agg[rf] = sum_l( e_l * loadings_l[rf] )
-        l_agg = np.zeros(len(risk_factors))
-        sigma_l_idio_sq = 0.0
-        for lia in liabilities:
-            e = lia.exposure
-            loadings = np.array([lia.factor_loadings.get(rf, 0.0) for rf in risk_factors])
-            l_agg += e * loadings
-            sigma_l_idio_sq += (e ** 2) * (lia.idiosyncratic_vol ** 2)
+    # Net volatility: surplus formulation — always uses L_agg regardless of portfolio type
+    l_agg = np.zeros(len(risk_factors))
+    sigma_l_idio_sq = 0.0
+    for lia in liabilities:
+        e = lia.exposure
+        loadings = np.array([lia.factor_loadings.get(rf, 0.0) for rf in risk_factors])
+        l_agg += e * loadings
+        sigma_l_idio_sq += (e * lia.idiosyncratic_vol) ** 2
 
-        net_factor = w - l_agg
-        net_var = float(net_factor.dot(cov_mat).dot(net_factor)) + sigma_l_idio_sq
-        net_vol = float(np.sqrt(max(0.0, net_var)))
+    net_factor = w - l_agg
+    net_var = float(net_factor.dot(cov_mat).dot(net_factor)) + sigma_l_idio_sq
+    net_vol = float(np.sqrt(max(0.0, net_var)))
 
     return PortfolioMetrics(
         expected_return=exp_return,
@@ -138,6 +134,42 @@ def _std_vol(weights: dict[str, float], cov_matrix: pd.DataFrame, n_std: int) ->
     return float(np.sqrt(max(0.0, w_std.dot(std_cov).dot(w_std))))
 
 
+def _net_vol_std_block(
+    weights: dict[str, float],
+    cov_matrix: pd.DataFrame,
+    n_std: int,
+    L_agg: np.ndarray,
+    idio_sum: float,
+) -> float:
+    """Return sqrt((w_std - L_agg)^T Σ_std (w_std - L_agg) + idio_sum).
+
+    This is the textbook surplus / funding-gap σ: the volatility of net-of-liability returns.
+    """
+    std_keys = list(cov_matrix.index[:n_std])
+    w_std = np.array([weights.get(k, 0.0) for k in std_keys])
+    std_cov = cov_matrix.iloc[:n_std, :n_std].to_numpy()
+    net = w_std - L_agg
+    net_var = float(net.dot(std_cov).dot(net)) + idio_sum
+    return float(np.sqrt(max(0.0, net_var)))
+
+
+def _aggregated_liability_factors(
+    state: "AppState", risk_factors: list[str]
+) -> "tuple[np.ndarray, float]":
+    """Return (L_agg, idio_variance_sum) for the ALM net-vol constraint.
+
+    L_agg[i] = sum_l( e_l * factor_loadings_l[risk_factors[i]] )
+    idio_variance_sum = sum_l( (e_l * σ_ε_l)^2 )
+    """
+    L_agg = np.zeros(len(risk_factors))
+    idio_sum = 0.0
+    for lia in state.liabilities:
+        for i, rf in enumerate(risk_factors):
+            L_agg[i] += lia.exposure * lia.factor_loadings.get(rf, 0.0)
+        idio_sum += (lia.exposure * lia.idiosyncratic_vol) ** 2
+    return L_agg, idio_sum
+
+
 def _solve_with_target(
     expected_returns: pd.Series,
     cov_matrix: pd.DataFrame,
@@ -145,9 +177,22 @@ def _solve_with_target(
     target_volatility: float,
     n_benchmark_assets: int = 0,
     benchmark_weights: list[float] | None = None,
+    liability_factor_aggregate: np.ndarray | None = None,
+    liability_idio_variance: float = 0.0,
 ) -> tuple[dict[str, float], float]:
-    """Return (weights, achieved_std_vol). Clamps target up to min feasible std-asset vol if needed."""
+    """Return (weights, achieved_vol).
+
+    When liability_factor_aggregate is provided (ALM path):
+      - efficient_risk constrains net-of-liability variance
+      - achieved = net-of-liability σ = sqrt((w_std - L_agg)^T Σ_std (w_std - L_agg) + idio_sum)
+      - target is clamped up to max(min_net_vol, sqrt(idio_sum)) so constraint is always feasible
+
+    Without liability_factor_aggregate (no-lia path):
+      - efficient_risk constrains std-asset variance (legacy behavior)
+      - achieved = std-asset σ
+    """
     n_std = len(expected_returns) - n_benchmark_assets
+    has_lia = liability_factor_aggregate is not None
 
     def make_ef():
         if n_benchmark_assets > 0:
@@ -157,6 +202,8 @@ def _solve_with_target(
                 n_benchmark_assets=n_benchmark_assets,
                 benchmkar_weights=benchmark_weights or [],
                 weight_bounds=bounds,
+                liability_factor_aggregate=liability_factor_aggregate,
+                liability_idio_variance=liability_idio_variance,
             )
         return EfficientFrontier(
             expected_returns=expected_returns,
@@ -164,11 +211,19 @@ def _solve_with_target(
             weight_bounds=bounds,
         )
 
-    # Probe min feasible STD-asset vol on a fresh instance
+    # Probe min feasible vol on a fresh instance (uses the same objective as efficient_risk)
     probe = make_ef()
     probe.min_volatility()
-    if n_benchmark_assets > 0:
-        min_vol = _std_vol(dict(probe.clean_weights()), cov_matrix, n_std)
+    probe_weights = dict(probe.clean_weights())
+    if has_lia:
+        min_vol = _net_vol_std_block(
+            probe_weights, cov_matrix, n_std, liability_factor_aggregate, liability_idio_variance
+        )
+        # Also ensure the target is above the idio floor (RHS of constraint must be >= 0)
+        idio_floor = float(np.sqrt(max(0.0, liability_idio_variance)))
+        min_vol = max(min_vol, idio_floor)
+    elif n_benchmark_assets > 0:
+        min_vol = _std_vol(probe_weights, cov_matrix, n_std)
     else:
         min_vol = float(probe.portfolio_performance(verbose=False)[1])
 
@@ -179,8 +234,12 @@ def _solve_with_target(
     ef = make_ef()
     weights = dict(ef.efficient_risk(effective))
 
-    # Compute the ACTUAL std-asset vol achieved (for the UI)
-    if n_benchmark_assets > 0:
+    # Compute the ACTUAL achieved vol (matches slider semantic)
+    if has_lia:
+        achieved = _net_vol_std_block(
+            weights, cov_matrix, n_std, liability_factor_aggregate, liability_idio_variance
+        )
+    elif n_benchmark_assets > 0:
         achieved = _std_vol(weights, cov_matrix, n_std)
     else:
         achieved = float(ef.portfolio_performance(verbose=False)[1])
@@ -191,7 +250,7 @@ def _solve_with_target(
 def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
     bounds = (-1, 1) if state.allow_shorting else (0, 1)
 
-    # No-liabilities portfolio using target_volatility
+    # No-liabilities portfolio: constrains std-asset σ (slider semantic for no-lia path)
     no_lia_weights, effective_no_lia = _solve_with_target(
         expected_returns=pd.Series(bl.bl_returns),
         cov_matrix=bl.bl_cov,
@@ -200,11 +259,11 @@ def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
     )
 
     no_lia_metrics = _portfolio_metrics(
-        no_lia_weights, market, bl, state.liabilities, is_recommended=False
+        no_lia_weights, market, bl, state.liabilities
     )
 
     if not state.liabilities:
-        # Recommended == no-lia; effective_target same
+        # Recommended == no-lia; effective_target is std-asset σ
         perf = EfficientFrontier(
             expected_returns=pd.Series(bl.bl_returns),
             cov_matrix=bl.bl_cov,
@@ -222,10 +281,15 @@ def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
             effective_target_volatility=effective_no_lia,
         )
 
-    # ALM-aware portfolio with pinned liability exposures
+    # ALM path: compute aggregated liability factor loadings + idio variance
+    risk_factors = market.risk_factors
+    L_agg, idio_sum = _aggregated_liability_factors(state, risk_factors)
+
+    # ALM-aware portfolio with pinned liability exposures + net-vol constraint
     cov_ext, returns_ext, benchmark_weights = _build_extended_inputs(
         state, market, bl.bl_returns
     )
+    # L_agg is over the standard risk factors (first n_std columns of cov_ext)
     recommended, effective_rec = _solve_with_target(
         expected_returns=returns_ext,
         cov_matrix=cov_ext,
@@ -233,11 +297,13 @@ def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
         target_volatility=state.target_volatility,
         n_benchmark_assets=len(state.liabilities),
         benchmark_weights=benchmark_weights,
+        liability_factor_aggregate=L_agg,
+        liability_idio_variance=idio_sum,
     )
 
-    # The displayed "effective" is the max of both paths so the UI never
-    # claims a lower vol than what either path delivered.
-    effective_target = max(effective_no_lia, effective_rec)
+    # In the ALM path, effective_target_volatility is the net-of-liability σ achieved
+    # (the slider now controls this quantity — see plan for the dual-meaning spec)
+    effective_target = effective_rec
 
     weights_series = pd.Series(recommended)
     exp_return = float(weights_series.dot(returns_ext))
@@ -247,7 +313,7 @@ def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
     lia_names = {lia.name for lia in state.liabilities}
     rec_assets = {k: v for k, v in recommended.items() if k not in lia_names}
     rec_metrics = _portfolio_metrics(
-        rec_assets, market, bl, state.liabilities, is_recommended=True
+        rec_assets, market, bl, state.liabilities
     )
 
     return ALMResult(

@@ -38,7 +38,7 @@ export function StepIndicator() {
           </button>
         ))}
         <div className="ml-auto flex items-center gap-3 text-xs text-slate-600">
-          <label htmlFor="target-vol" className="font-medium">Target risk (σ)</label>
+          <label htmlFor="target-vol" className="font-medium" title="Without liabilities: target σ of the asset portfolio. With liabilities: target σ of net-of-liability returns (funding-gap σ).">Target risk (σ)</label>
           <input
             id="target-vol"
             type="range"

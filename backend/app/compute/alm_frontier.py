@@ -7,13 +7,27 @@ from pypfopt.efficient_frontier import EfficientFrontier
 
 
 class AlmEfficientFrontier(EfficientFrontier):
-    def __init__(self, *args, n_benchmark_assets=0, benchmkar_weights=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        n_benchmark_assets=0,
+        benchmkar_weights=None,
+        liability_factor_aggregate=None,   # np.ndarray of length n_std, or None
+        liability_idio_variance=0.0,        # scalar
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         benchmkar_weights = benchmkar_weights or []
         assert len(benchmkar_weights) == n_benchmark_assets
         assert n_benchmark_assets < self.n_assets
         self.n_benchmark_assets = n_benchmark_assets
         self.benchmark_weights = benchmkar_weights
+        self.liability_factor_aggregate = (
+            np.asarray(liability_factor_aggregate, dtype=float)
+            if liability_factor_aggregate is not None
+            else None
+        )
+        self.liability_idio_variance = float(liability_idio_variance)
 
     def _make_weight_sum_constraint(self, is_market_neutral):
         standard_assets_selector = [
@@ -120,9 +134,12 @@ class AlmEfficientFrontier(EfficientFrontier):
         return self._make_output_weights()
 
     def min_volatility(self):
-        """Minimise the volatility of the standard-asset block (not the full extended
-        portfolio). Pinned benchmark assets are fixed; this gives the correct
-        'minimum feasible std-asset σ' for use as a probe floor."""
+        """Minimise the volatility of the standard-asset block (or net-of-liability
+        variance when liability_factor_aggregate is provided).
+
+        Pinned benchmark assets are fixed; this gives the correct minimum feasible
+        σ for use as a probe floor under the same objective as efficient_risk.
+        """
         n_std = self.n_assets - self.n_benchmark_assets
         cov = (
             self.cov_matrix
@@ -132,7 +149,13 @@ class AlmEfficientFrontier(EfficientFrontier):
         std_cov = cov[:n_std, :n_std]
         std_indices = list(range(n_std))
 
-        self._objective = cp.quad_form(self._w[std_indices], std_cov)
+        if self.liability_factor_aggregate is not None:
+            L_agg = self.liability_factor_aggregate
+            # idio is a constant — doesn't affect argmin
+            self._objective = cp.quad_form(self._w[std_indices] - L_agg, std_cov)
+        else:
+            self._objective = cp.quad_form(self._w[std_indices], std_cov)
+
         for obj in self._additional_objectives:
             self._objective += obj
 
@@ -140,15 +163,16 @@ class AlmEfficientFrontier(EfficientFrontier):
         return self._solve_cvxpy_opt_problem()
 
     def efficient_risk(self, target_volatility, market_neutral=False):
-        """Maximise return for a target VOLATILITY of the standard-asset block.
+        """Constrain net-of-liability variance ≤ target_volatility² for the ALM problem.
 
-        The pinned benchmark assets contribute to total portfolio variance but are
-        not bounded by target_volatility — the user only controls the standard
-        allocation. This matches the UI's mental model where the slider is the
-        risk of the active investment decisions.
+        Net variance = (w_std - L_agg)ᵀ Σ_std (w_std - L_agg) + Σ_l (e_l σ_ε_l)²
+
+        If no aggregated-liability info is provided, fall back to constraining the
+        standard-asset block variance directly (no liability term).
         """
         target_variance = target_volatility ** 2
         n_std = self.n_assets - self.n_benchmark_assets
+        std_indices = list(range(n_std))
 
         cov = (
             self.cov_matrix
@@ -156,11 +180,22 @@ class AlmEfficientFrontier(EfficientFrontier):
             else self.cov_matrix.values
         )
         std_cov = cov[:n_std, :n_std]
-        std_indices = list(range(n_std))
 
-        self.add_constraint(
-            lambda w: cp.quad_form(w[std_indices], std_cov) <= target_variance
-        )
+        if self.liability_factor_aggregate is not None:
+            # Net-of-liability variance
+            L_agg = self.liability_factor_aggregate
+            idio = self.liability_idio_variance
+            # cp.quad_form(w_std - L_agg, std_cov) <= target_variance - idio
+            rhs = target_variance - idio
+            self.add_constraint(
+                lambda w: cp.quad_form(w[std_indices] - L_agg, std_cov) <= rhs
+            )
+        else:
+            # Std-asset-only variance (no-liability case)
+            self.add_constraint(
+                lambda w: cp.quad_form(w[std_indices], std_cov) <= target_variance
+            )
+
         self._objective = -self._w @ self.expected_returns
         self._make_weight_sum_constraint(market_neutral)
         return self._solve_cvxpy_opt_problem()

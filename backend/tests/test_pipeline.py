@@ -39,11 +39,21 @@ def test_pipeline_full_state():
 
 
 def test_pipeline_net_volatility_vs_asset_volatility():
-    """With a positive-exposure liability, net_vol behaves correctly for both portfolios.
+    """Under net-vol semantics, the recommended portfolio's net_vol equals the target.
 
-    The liability has a negative GFI loading, which is anti-correlated with the no-liability
-    portfolio's large GFI position, so the net portfolio is riskier than the asset portfolio alone.
-    The recommended portfolio pins the liability synthetically, so net_vol == asset_vol.
+    The liability has a negative GFI loading (anti-aligned with the equilibrium portfolio).
+    Without any liability management, the no-lia portfolio's net_vol exceeds its asset_vol
+    because the liability amplifies factor risk.
+
+    Under the new net-vol constraint semantics:
+    - The optimizer constrains (w_std - L_agg)^T Σ (w_std - L_agg) + idio_sum ≤ σ_target²
+    - So rec.net_volatility should equal effective_target_volatility (≈ σ_target)
+    - rec.asset_volatility ≤ rec.net_volatility (the optimizer shifts weights to hedge L_agg)
+    - rec.net_volatility < nol.net_volatility (ALM improves net-risk vs the unconstrained no-lia path)
+
+    NOTE: The old assertion 'rec.net_vol == asset_vol' assumed synthetic pins perfectly
+    cancel net exposure. Under the new formulation, net_vol is measured as surplus σ
+    (w_std - L_agg basis), which equals σ_target (the constraint is binding), NOT asset_vol.
     """
     state = AppState(
         liabilities=[
@@ -65,9 +75,10 @@ def test_pipeline_net_volatility_vs_asset_volatility():
         f"Expected no_lia net_vol ({nol.net_volatility:.4f}) > asset_vol ({nol.asset_volatility:.4f})"
     )
 
-    # Recommended portfolio: net vol == asset vol (pinned synthetics cancel perfectly)
-    assert abs(rec.net_volatility - rec.asset_volatility) < 1e-6, (
-        f"Expected rec net_vol ≈ asset_vol, got {rec.net_volatility:.6f} vs {rec.asset_volatility:.6f}"
+    # Recommended portfolio: net_vol ≈ effective_target_volatility (constraint is binding)
+    assert abs(rec.net_volatility - outputs.effective_target_volatility) < 1e-3, (
+        f"Expected rec net_vol ≈ effective_target ({outputs.effective_target_volatility:.6f}), "
+        f"got {rec.net_volatility:.6f}"
     )
 
     # Sales point: recommended net vol < no-liability net vol
@@ -77,12 +88,12 @@ def test_pipeline_net_volatility_vs_asset_volatility():
 
 
 def test_asset_correlated_with_factor_increases_total_factor_exposure():
-    """Owning a MAG7-correlated asset adds total MAG7 exposure: std-asset MAG7 stays similar,
-    but the pinned asset contributes an additional effective MAG7 position.
+    """Owning a MAG7-correlated asset (kind='asset', exposure=0.3, loading=1.0) sets L_agg[MAG7]=0.3.
 
-    Under the std-asset-only variance model the optimizer does NOT reduce the standard MAG7
-    allocation to offset the pin's exposure — the pin is outside the variance budget. Instead,
-    total effective MAG7 exposure (std_MAG7 + pin_exposure * pin_loading) increases vs base.
+    Under the net-vol semantics the optimizer constrains (w_std - L_agg)^T Σ (w_std - L_agg).
+    With a strong bullish MAG7 view, the optimizer PUSHES w_MAG7 toward L_agg[MAG7] + more
+    (higher MAG7 allocation is 'free' net-variance-wise up to L_agg). So total effective MAG7
+    exposure (std_MAG7 + pin_exposure * pin_loading) increases substantially vs the base.
     """
     from app.schemas import AppState, Liability, View
 
@@ -120,8 +131,9 @@ def test_asset_correlated_with_factor_increases_total_factor_exposure():
 
 def test_liability_correlated_with_factor_kind_is_semantic_only():
     """asset vs liability kind is semantic: both produce the same optimizer input.
-    The std-asset-only variance model does not reduce standard MAG7 to offset the pin;
-    instead total effective MAG7 exposure (std + pin) increases identically for both kinds."""
+    Under net-vol semantics, both kinds produce L_agg[MAG7]=0.3, so the optimizer
+    treats them identically — total effective MAG7 exposure (std + pin) is the same
+    for both kinds."""
     from app.schemas import AppState, Liability, View
 
     view = View(
@@ -223,8 +235,9 @@ def test_recommended_net_vol_strictly_lower_than_no_lia_net_vol_for_anti_aligned
 
 
 def test_target_volatility_moves_recommended_portfolio_even_with_large_pin():
-    """The dial controls std-asset allocation σ. Even with a big pinned synthetic,
-    dragging the slider should produce different recommended_weights."""
+    """The dial controls net-of-liability σ in the ALM path. Even with a big pinned synthetic,
+    dragging the slider should produce different recommended_weights and different effective
+    target volatility (which is net-of-liability σ in the ALM path)."""
     from app.schemas import AppState, Liability
 
     lia = Liability(
@@ -248,5 +261,35 @@ def test_target_volatility_moves_recommended_portfolio_even_with_large_pin():
         f"Slider should move std-asset allocation. Got total L1 diff = {diff:.4f}. "
         f"low: {out_low.recommended_weights}, high: {out_high.recommended_weights}"
     )
-    # And the effective target should reflect the std-asset vol — closer to 0.05 vs 0.20
+    # And the effective target (net-of-liability σ) should be higher at 0.20 vs 0.05
     assert out_high.effective_target_volatility > out_low.effective_target_volatility + 0.05
+
+
+def test_target_volatility_controls_net_vol_in_alm_path():
+    """The slider in the ALM case controls net-of-liability σ. Dragging it
+    should produce achieved net σ matching the request (modulo clamping)."""
+    from app.schemas import AppState, Liability
+
+    lia = Liability(
+        name="college_fund",
+        kind="liability",
+        exposure=0.3,
+        idiosyncratic_vol=0.06,
+        factor_loadings={"GFI": 0.5, "SP493": 0.3},
+    )
+
+    for sigma in [0.08, 0.12, 0.18]:
+        s = AppState(views=[], liabilities=[lia], target_volatility=sigma)
+        out = compute_outputs(s)
+        # The recommended portfolio's NET volatility should be close to the target
+        # (and the effective_target_volatility we surface should match it).
+        assert abs(out.recommended_metrics.net_volatility - out.effective_target_volatility) < 1e-3, (
+            f"sigma={sigma}: net_vol={out.recommended_metrics.net_volatility:.6f}, "
+            f"effective={out.effective_target_volatility:.6f}"
+        )
+        # And the effective should be close to the request unless clamped below the floor
+        if out.effective_target_volatility == sigma:
+            # Not clamped — request was met
+            assert abs(out.recommended_metrics.net_volatility - sigma) < 1e-3, (
+                f"sigma={sigma}: unclamped but net_vol={out.recommended_metrics.net_volatility:.6f}"
+            )
