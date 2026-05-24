@@ -12,7 +12,8 @@ class View(BaseModel):
 
 class Liability(BaseModel):
     name: str
-    exposure: float = Field(ge=-1.0, le=1.0)
+    kind: Literal["liability", "asset"] = "liability"
+    exposure: float = Field(gt=0.0, le=1.0)
     idiosyncratic_vol: float = Field(ge=0.0)
     factor_loadings: dict[str, float]
 

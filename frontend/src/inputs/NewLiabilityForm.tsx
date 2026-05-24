@@ -8,6 +8,7 @@ const RISK_FACTORS = ["MAG7", "SP493", "MSCI_EU", "MSCI_JP", "MSCI_CN", "GFI"];
 function emptyLiability(idx: number): Liability {
   return {
     name: `Liability ${idx}`,
+    kind: "liability",
     exposure: 0.1,
     idiosyncratic_vol: 0.05,
     factor_loadings: Object.fromEntries(RISK_FACTORS.map((f) => [f, 0])),

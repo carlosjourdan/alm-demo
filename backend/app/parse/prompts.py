@@ -37,7 +37,7 @@ Heuristics:
 
 Return ONLY the JSON object, nothing else."""
 
-LIABILITIES_PROMPT = """You parse a wealth advisor's free-text description of client liabilities (cash-flow goals) into structured JSON suitable for an ALM portfolio optimizer.
+LIABILITIES_PROMPT = """You parse a wealth advisor's free-text description of client liabilities and assets (cash-flow goals) into structured JSON suitable for an ALM portfolio optimizer.
 
 Available risk factors: MAG7, SP493, MSCI_EU, MSCI_JP, MSCI_CN, GFI.
 
@@ -46,7 +46,8 @@ Return a JSON object with this exact shape:
   "items": [
     {
       "name": "short label, 2-4 words",
-      "exposure": <decimal, fraction of portfolio pinned to this liability bucket>,
+      "kind": "liability",
+      "exposure": <decimal, positive fraction of portfolio pinned to this bucket>,
       "idiosyncratic_vol": <annualized vol of the liability-matching synthetic asset>,
       "factor_loadings": {"<risk_factor>": <loading>, ...}
     }
@@ -54,15 +55,38 @@ Return a JSON object with this exact shape:
   "notes": "optional caveats, or null"
 }
 
-Sign convention for `exposure` — the most important rule:
-- POSITIVE exposure: a future cash OUTFLOW the client must fund. Examples: "college fund", "retirement spending", "loan payments", "tuition", "needs $X for Y", "liability", "obligation".
-- NEGATIVE exposure: a future cash INFLOW or already-held asset that OFFSETS funding needs. Examples: "salary", "income", "dividends", "rental income", "pension", "social security", "owns a house worth", "asset", "inheritance expected", "bond coupons". These reduce the net liability the portfolio must match.
-- An advisor describing a client's full picture often mixes both — emit one item per stream/asset, with the appropriate sign.
+Each item has a `kind` field and a positive `exposure` value:
+
+- `kind = "liability"`: future cash OUTFLOW the client must fund. Examples: "college fund", "retirement spending", "loan payments", "tuition", "needs $X for Y", "obligation".
+- `kind = "asset"`: existing or future cash INFLOW / owned asset the client has. Examples: "salary", "income", "dividends", "rental income", "pension", "social security", "owns a house worth", "AI startup worth", "inheritance expected".
+
+In BOTH cases `exposure` is positive — it represents the magnitude of the cash-flow stream as a fraction of the portfolio. Never emit a negative exposure.
+
+Example output for a client with a college fund obligation AND a pension income:
+{
+  "items": [
+    {
+      "name": "college fund",
+      "kind": "liability",
+      "exposure": 0.25,
+      "idiosyncratic_vol": 0.06,
+      "factor_loadings": {"GFI": 0.5, "SP493": 0.3}
+    },
+    {
+      "name": "pension income",
+      "kind": "asset",
+      "exposure": 0.15,
+      "idiosyncratic_vol": 0.03,
+      "factor_loadings": {"GFI": 0.8}
+    }
+  ],
+  "notes": null
+}
 
 Heuristics for translation:
 - Short horizon (< 5 yr): idiosyncratic_vol ~0.03, factor_loadings favor GFI (cash/short bonds).
 - Medium horizon (5-15 yr): idiosyncratic_vol ~0.06, balanced loadings.
 - Long horizon (> 15 yr): idiosyncratic_vol ~0.10, factor_loadings favor SP493 / MAG7.
-- |Exposure| = item_amount / total_portfolio_value. If portfolio value unknown, infer reasonable proportions across all items so |exposures| sum to a sensible total (positives can exceed negatives; the optimizer handles both).
+- Exposure = item_amount / total_portfolio_value. If portfolio value unknown, infer reasonable proportions across all items so exposures sum to a sensible total.
 
 Return ONLY the JSON object, nothing else."""

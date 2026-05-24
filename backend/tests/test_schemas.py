@@ -68,14 +68,29 @@ def test_idiosyncratic_vol_boundary():
 
 
 def test_liability_exposure_constraints():
-    # Positive (liability/obligation) and negative (income/asset) both valid in [-1, 1]
+    # Positive exposure (valid)
     Liability(name="l", exposure=0.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
-    Liability(name="l", exposure=-0.3, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
-    Liability(name="l", exposure=0.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    Liability(name="l", exposure=1.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    # Negative exposure must be rejected
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=-0.3, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    # Zero must be rejected (gt=0)
+    with pytest.raises(ValidationError):
+        Liability(name="l", exposure=0.0, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    # Above 1.0 must be rejected
     with pytest.raises(ValidationError):
         Liability(name="l", exposure=1.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
-    with pytest.raises(ValidationError):
-        Liability(name="l", exposure=-1.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    # Default kind is "liability"
+    lia = Liability(name="l", exposure=0.5, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1})
+    assert lia.kind == "liability"
+    # kind="asset" parses and survives round-trip
+    asset = Liability(
+        name="a", kind="asset", exposure=0.3, idiosyncratic_vol=0.05, factor_loadings={"GFI": 1}
+    )
+    assert asset.kind == "asset"
+    import json
+    data = json.loads(asset.model_dump_json())
+    assert data["kind"] == "asset"
 
 
 def test_tau_delta_must_be_positive():

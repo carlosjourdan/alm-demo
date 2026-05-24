@@ -29,6 +29,33 @@ export function LiabilityEditor({
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-4">
       <div className="flex flex-wrap gap-3 items-end">
+        {/* Kind toggle */}
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] uppercase text-slate-500 font-medium">Kind</label>
+          <div className="inline-flex bg-slate-200 rounded-lg p-1 text-xs font-medium">
+            <button
+              type="button"
+              className={
+                "px-3 py-1 rounded-md " +
+                (draft.kind === "liability" ? "bg-white text-orange-600 shadow" : "text-slate-600")
+              }
+              onClick={() => setDraft((d) => ({ ...d, kind: "liability" }))}
+            >
+              Liability
+            </button>
+            <button
+              type="button"
+              className={
+                "px-3 py-1 rounded-md " +
+                (draft.kind === "asset" ? "bg-white text-green-700 shadow" : "text-slate-600")
+              }
+              onClick={() => setDraft((d) => ({ ...d, kind: "asset" }))}
+            >
+              Asset
+            </button>
+          </div>
+        </div>
+
         {/* Name */}
         <div className="flex flex-col gap-1">
           <label className="text-[10px] uppercase text-slate-500 font-medium">Name</label>
@@ -45,7 +72,7 @@ export function LiabilityEditor({
           <PercentInput
             value={draft.exposure}
             step={1}
-            min={-100}
+            min={0}
             max={100}
             decimals={1}
             className="border border-slate-200 rounded px-2 py-1.5 text-sm w-20"

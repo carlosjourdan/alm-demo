@@ -7,6 +7,7 @@ export interface View {
 
 export interface Liability {
   name: string;
+  kind: "liability" | "asset";
   exposure: number;
   idiosyncratic_vol: number;
   factor_loadings: Record<string, number>;
