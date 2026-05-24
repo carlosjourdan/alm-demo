@@ -63,10 +63,9 @@ export function Stop1Views() {
       <div className="flex justify-end">
         <button
           onClick={() => goTo(2)}
-          disabled={views.length === 0}
-          className="bg-blue-600 text-white px-5 py-2 rounded-md text-sm font-semibold disabled:opacity-50"
+          className="bg-blue-600 text-white px-5 py-2 rounded-md text-sm font-semibold"
         >
-          Continue →
+          {views.length === 0 ? "Continue without views" : "Continue →"}
         </button>
       </div>
     </section>

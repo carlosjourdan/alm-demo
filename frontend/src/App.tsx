@@ -34,7 +34,7 @@ export default function App() {
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-16">
         <h1 className="text-2xl font-bold">Portfolio recommender</h1>
         <Stop1Views />
-        {currentStep >= 2 && <Stop2Returns />}
+        {(currentStep >= 2 || inputs.views.length > 0) && <Stop2Returns />}
         {currentStep >= 3 && <Stop3NoLiability />}
         {currentStep >= 4 && <Stop4Liabilities />}
         {currentStep >= 5 && <Stop5Recommended />}
