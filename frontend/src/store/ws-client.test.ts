@@ -39,7 +39,7 @@ describe("ws-client", () => {
     const onOutputs = vi.fn();
     const onError = vi.fn();
     const client = createWsClient("ws://test", onOutputs, onError);
-    client.send({ views: [], liabilities: [], allow_shorting: false, tau: 0.01, delta: 2.5 });
+    client.send({ views: [], liabilities: [], allow_shorting: false, tau: 0.01, delta: 2.5, target_volatility: 0.12 });
 
     await vi.runAllTimersAsync();
     const ws = MockWebSocket.last!;

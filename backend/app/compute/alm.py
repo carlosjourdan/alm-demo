@@ -18,6 +18,7 @@ class ALMResult:
     expected_risk: float
     no_liability_metrics: PortfolioMetrics
     recommended_metrics: PortfolioMetrics
+    effective_target_volatility: float
 
 
 def _build_extended_inputs(
@@ -129,44 +130,94 @@ def _portfolio_metrics(
     )
 
 
+def _solve_with_target(
+    expected_returns: pd.Series,
+    cov_matrix: pd.DataFrame,
+    bounds: tuple[int, int],
+    target_volatility: float,
+    n_benchmark_assets: int = 0,
+    benchmark_weights: list[float] | None = None,
+) -> tuple[dict[str, float], float]:
+    """Return (weights, effective_target). Clamps target up to min feasible vol if needed."""
+    def make_ef():
+        if n_benchmark_assets > 0:
+            return AlmEfficientFrontier(
+                expected_returns=expected_returns,
+                cov_matrix=cov_matrix,
+                n_benchmark_assets=n_benchmark_assets,
+                benchmkar_weights=benchmark_weights or [],
+                weight_bounds=bounds,
+            )
+        return EfficientFrontier(
+            expected_returns=expected_returns,
+            cov_matrix=cov_matrix,
+            weight_bounds=bounds,
+        )
+
+    # Probe min feasible vol on a fresh instance
+    probe = make_ef()
+    probe.min_volatility()
+    min_vol = float(probe.portfolio_performance(verbose=False)[1])
+
+    # Clamp upward with a tiny margin so the constraint isn't on the boundary
+    effective = max(target_volatility, min_vol + 1e-6)
+
+    # Solve at the effective target on a fresh instance
+    ef = make_ef()
+    weights = dict(ef.efficient_risk(effective))
+    return weights, effective
+
+
 def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
     bounds = (-1, 1) if state.allow_shorting else (0, 1)
 
-    # Step 3: portfolio with no liabilities — asset-only max-Sharpe under BL returns.
-    ef_no_lia = EfficientFrontier(
+    # No-liabilities portfolio using target_volatility
+    no_lia_weights, effective_no_lia = _solve_with_target(
         expected_returns=pd.Series(bl.bl_returns),
         cov_matrix=bl.bl_cov,
-        weight_bounds=bounds,
+        bounds=bounds,
+        target_volatility=state.target_volatility,
     )
-    no_lia_weights = dict(ef_no_lia.max_sharpe())
 
     no_lia_metrics = _portfolio_metrics(
         no_lia_weights, market, bl, state.liabilities, is_recommended=False
     )
 
     if not state.liabilities:
-        perf = ef_no_lia.portfolio_performance(verbose=False)
+        # Recommended == no-lia; effective_target same
+        perf = EfficientFrontier(
+            expected_returns=pd.Series(bl.bl_returns),
+            cov_matrix=bl.bl_cov,
+            weight_bounds=bounds,
+        )
+        perf.set_weights(no_lia_weights)
+        perf_vals = perf.portfolio_performance(verbose=False)
         return ALMResult(
             no_liability_weights=no_lia_weights,
             recommended_weights=no_lia_weights,
-            expected_return=perf[0],
-            expected_risk=perf[1],
+            expected_return=perf_vals[0],
+            expected_risk=perf_vals[1],
             no_liability_metrics=no_lia_metrics,
             recommended_metrics=no_lia_metrics,
+            effective_target_volatility=effective_no_lia,
         )
 
-    # Step 5: ALM-aware portfolio with pinned liability exposures.
+    # ALM-aware portfolio with pinned liability exposures
     cov_ext, returns_ext, benchmark_weights = _build_extended_inputs(
         state, market, bl.bl_returns
     )
-    ef_alm = AlmEfficientFrontier(
+    recommended, effective_rec = _solve_with_target(
         expected_returns=returns_ext,
         cov_matrix=cov_ext,
+        bounds=bounds,
+        target_volatility=state.target_volatility,
         n_benchmark_assets=len(state.liabilities),
-        benchmkar_weights=benchmark_weights,
-        weight_bounds=bounds,
+        benchmark_weights=benchmark_weights,
     )
-    recommended = dict(ef_alm.max_sharpe())
+
+    # The displayed "effective" is the max of both paths so the UI never
+    # claims a lower vol than what either path delivered.
+    effective_target = max(effective_no_lia, effective_rec)
 
     weights_series = pd.Series(recommended)
     exp_return = float(weights_series.dot(returns_ext))
@@ -186,4 +237,5 @@ def compute_alm(state: AppState, market: MarketData, bl: BLResult) -> ALMResult:
         expected_risk=exp_risk,
         no_liability_metrics=no_lia_metrics,
         recommended_metrics=rec_metrics,
+        effective_target_volatility=effective_target,
     )

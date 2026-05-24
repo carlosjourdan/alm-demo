@@ -29,4 +29,5 @@ def compute_outputs(state: AppState) -> Outputs:
         ),
         no_liability_metrics=alm.no_liability_metrics,
         recommended_metrics=alm.recommended_metrics,
+        effective_target_volatility=alm.effective_target_volatility,
     )

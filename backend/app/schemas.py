@@ -23,6 +23,7 @@ class AppState(BaseModel):
     allow_shorting: bool = False
     tau: float = Field(default=0.01, gt=0.0)
     delta: float = Field(default=2.5, gt=0.0)
+    target_volatility: float = Field(default=0.12, gt=0.0, le=1.0)
 
 
 class Metrics(BaseModel):
@@ -45,6 +46,7 @@ class Outputs(BaseModel):
     metrics: Metrics
     no_liability_metrics: PortfolioMetrics
     recommended_metrics: PortfolioMetrics
+    effective_target_volatility: float
 
 
 class ParseRequest(BaseModel):

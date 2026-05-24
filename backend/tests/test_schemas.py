@@ -22,6 +22,7 @@ def test_app_state_defaults():
     assert state.allow_shorting is False
     assert state.tau == 0.01
     assert state.delta == 2.5
+    assert state.target_volatility == 0.12
 
 
 def test_outputs_round_trip():
@@ -45,10 +46,12 @@ def test_outputs_round_trip():
             "asset_volatility": 0.11,
             "net_volatility": 0.11,
         },
+        effective_target_volatility=0.12,
     )
     assert out.metrics.shortfall_flag == "low"
     assert out.no_liability_metrics.net_volatility == 0.14
     assert out.recommended_metrics.net_volatility == 0.11
+    assert out.effective_target_volatility == 0.12
 
 
 def test_confidence_boundary_values():

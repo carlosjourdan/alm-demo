@@ -33,6 +33,7 @@ describe("app store", () => {
       metrics: { expected_return: 0.06, expected_risk: 0.1, shortfall_flag: "low" },
       no_liability_metrics: { expected_return: 0.06, asset_volatility: 0.10, net_volatility: 0.14 },
       recommended_metrics: { expected_return: 0.07, asset_volatility: 0.11, net_volatility: 0.11 },
+      effective_target_volatility: 0.12,
     });
     expect(useAppStore.getState().outputs?.metrics.shortfall_flag).toBe("low");
   });

@@ -18,6 +18,7 @@ export interface AppStateInputs {
   allow_shorting: boolean;
   tau: number;
   delta: number;
+  target_volatility: number;
 }
 
 export interface Metrics {
@@ -40,4 +41,5 @@ export interface Outputs {
   metrics: Metrics;
   no_liability_metrics: PortfolioMetrics;
   recommended_metrics: PortfolioMetrics;
+  effective_target_volatility: number;
 }

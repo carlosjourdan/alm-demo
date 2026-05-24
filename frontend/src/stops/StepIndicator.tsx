@@ -5,8 +5,19 @@ const labels = ["Views", "Returns", "No-liability portfolio", "Liabilities", "Re
 export function StepIndicator() {
   const current = useAppStore((s) => s.currentStep);
   const goTo = useAppStore((s) => s.goToStep);
-  const delta = useAppStore((s) => s.inputs.delta);
-  const setDelta = useAppStore((s) => s.setDelta);
+  const target = useAppStore((s) => s.inputs.target_volatility);
+  const setTarget = useAppStore((s) => s.setTargetVolatility);
+  const effective = useAppStore((s) => s.outputs?.effective_target_volatility);
+
+  const clampedNote =
+    effective !== undefined && Math.abs(effective - target) > 5e-4 ? (
+      <span
+        className="text-orange-600 ml-1"
+        title={`Raised to ${(effective * 100).toFixed(1)}% (feasibility floor)`}
+      >
+        → {(effective * 100).toFixed(1)}%
+      </span>
+    ) : null;
 
   return (
     <nav className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200">
@@ -27,18 +38,20 @@ export function StepIndicator() {
           </button>
         ))}
         <div className="ml-auto flex items-center gap-3 text-xs text-slate-600">
-          <label htmlFor="risk-aversion" className="font-medium">Risk aversion (δ)</label>
+          <label htmlFor="target-vol" className="font-medium">Target risk (σ)</label>
           <input
-            id="risk-aversion"
+            id="target-vol"
             type="range"
-            min={0.5}
-            max={6}
-            step={0.1}
-            value={delta}
-            onChange={(e) => setDelta(Number(e.target.value))}
+            min={0.04}
+            max={0.25}
+            step={0.005}
+            value={target}
+            onChange={(e) => setTarget(Number(e.target.value))}
             className="w-32 accent-blue-600"
           />
-          <span className="font-semibold tabular-nums w-8">{delta.toFixed(1)}</span>
+          <span className="font-semibold tabular-nums w-12">
+            {(target * 100).toFixed(1)}%{clampedNote}
+          </span>
         </div>
       </div>
     </nav>
