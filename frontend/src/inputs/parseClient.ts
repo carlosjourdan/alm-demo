@@ -1,6 +1,6 @@
 import type { Liability, View } from "../store/types";
 
-const BACKEND_URL = "http://localhost:8000";
+const BACKEND_URL = "http://localhost:8001";
 
 export interface ParseResult<T> {
   items: T[];

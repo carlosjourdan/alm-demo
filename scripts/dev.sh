@@ -12,6 +12,6 @@ if [ -f "$REPO/.env" ]; then
   set +a
 fi
 
-(cd "$REPO/backend" && uv run uvicorn app.main:app --reload --port 8000) &
+(cd "$REPO/backend" && uv run uvicorn app.main:app --reload --port 8001) &
 (cd "$REPO/frontend" && npm run dev) &
 wait
