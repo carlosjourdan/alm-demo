@@ -9,3 +9,9 @@ wheels/
 # Virtual environments
 .venv
 local
+
+# Brainstorming sessions
+.superpowers/
+
+# Secrets
+.env
